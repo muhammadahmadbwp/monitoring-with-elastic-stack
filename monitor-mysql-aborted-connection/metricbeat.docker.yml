@@ -1,0 +1,17 @@
+metricbeat.modules:
+- module: mysql
+  metricsets:
+    - "status"
+  period: 1m
+  hosts: ["tcp(127.0.0.1:3306)/"]
+  username: root
+  password: secret
+
+processors:
+  - add_fields:
+      target: db
+      fields:
+        name: demo
+
+output.elasticsearch:
+  hosts: ["http://127.0.0.1:9200"]

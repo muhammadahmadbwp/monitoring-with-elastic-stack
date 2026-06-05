@@ -1,0 +1,56 @@
+services:
+  elasticsearch:
+    image: 'docker.elastic.co/elasticsearch/elasticsearch:7.17.24'
+    container_name: elasticsearch
+    environment:
+      - "discovery.type=single-node"
+      - "xpack.security.enabled=false" # Prevents basic auth errors
+    ports:
+      - '9200:9200'
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -q 'status'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kibana:
+    image: 'docker.elastic.co/kibana/kibana:7.17.24'
+    container_name: kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports:
+      - '5601:5601'
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  metricbeat:
+    network_mode: host # Uses your actual host machine's networking space
+    image: 'docker.elastic.co/beats/metricbeat:7.17.24'
+    container_name: metricbeat
+    volumes:
+      - ./metricbeat.docker.yml:/usr/share/metricbeat/metricbeat.yml:ro
+    environment:
+      - ELASTICSEARCH_HOSTS=http://localhost:9200 # Changed from 'elasticsearch' to 'localhost'
+    depends_on:
+      elasticsearch:
+        condition: service_healthy # Wait for Elasticsearch to be fully alive first
+      mysql:
+        condition: service_started
+    # Changed the fallback host parameter array to localhost:
+    command: ["metricbeat", "-e", "-strict.perms=false", "-E", "output.elasticsearch.hosts=['http://localhost:9200']"]
+
+  mysql:
+    container_name: mysql
+    image: mysql:8.0.21
+    tmpfs: /var/lib/mysql:rw
+    environment:
+      - MYSQL_ROOT_PASSWORD=secret
+    ports:
+      - "3306:3306"
+
+volumes:
+  es_data:
+    driver: local
